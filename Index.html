@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base target="_top">
+  <title>Absensi Sekolah — RFID, NFC &amp; Admin</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #cbd5e1;
+      --ok-bg: #dcfce7;
+      --ok-fg: #166534;
+      --warn-bg: #fef9c3;
+      --warn-fg: #854d0e;
+      --err-bg: #fee2e2;
+      --err-fg: #991b1b;
+      --info-bg: #e0f2fe;
+      --info-fg: #075985;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 14px 40px;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #e2e8f0;
+      padding: 5px;
+      border-radius: 12px;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .net-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    .net-badge.online { background: var(--ok-bg); color: var(--ok-fg); }
+    .net-badge.offline { background: var(--err-bg); color: var(--err-fg); }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    h1 { margin: 0 0 6px; font-size: 22px; text-align: center; }
+    h2 { margin: 18px 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    h3 { margin: 20px 0 10px; font-size: 16px; }
+
+    .subtitle {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .clock {
+      font-size: 38px;
+      font-weight: 700;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .date {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .mode-row, .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .toolbar { justify-content: flex-start; align-items: center; }
+
+    .pill {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 11px 13px;
+      font-size: 15px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+
+    input:focus, select:focus { border-color: var(--primary); }
+    input:disabled, button:disabled { opacity: 0.6; cursor: not-allowed; }
+    #rfidInput { text-align: center; font-size: 18px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .kpi span { display: block; font-size: 12px; color: var(--muted); }
+    .kpi strong { font-size: 24px; }
+    .kpi.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+    .kpi.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: transparent; }
+    .kpi.err { background: var(--err-bg); color: var(--err-fg); border-color: transparent; }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--primary);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-secondary {
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .status-box {
+      margin-top: 14px;
+      padding: 13px 15px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      display: none;
+    }
+
+    .status-box.show { display: block; }
+    .status-box.info { background: var(--info-bg); color: var(--info-fg); }
+    .status-box.success { background: var(--ok-bg); color: var(--ok-fg); }
+    .status-box.warning { background: var(--warn-bg); color: var(--warn-fg); }
+    .status-box.error { background: var(--err-bg); color: var(--err-fg); }
+
+    .recent-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .recent-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      background: #f8fafc;
+      padding: 9px 12px;
+      border-radius: 8px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      margin-top: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th { background: #f8fafc; font-weight: 700; }
+
+    .admin-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .note { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; }
+
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tabAbsensi" role="tab" aria-selected="true" onclick="switchTab('absensi')">
+          Absensi
+        </button>
+        <button type="button" class="tab-btn" id="tabAdmin" role="tab" aria-selected="false" onclick="switchTab('admin')">
+          Dashboard &amp; Admin
+        </button>
+      </div>
+      <div id="netBadge" class="net-badge online">Online</div>
+    </div>
+
+    <div class="card">
+      <!-- PANEL ABSENSI -->
+      <section id="panelAbsensi" class="panel active" aria-labelledby="tabAbsensi">
+        <h1>Terminal Absensi PGRI 22 Serpong</h1>
+        <p class="subtitle">Guru &amp; Murid — RFID USB &amp; NFC HP</p>
+
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="date" id="date"></div>
+
+        <div id="windowStatus" class="status-box" role="status"></div>
+
+        <div class="mode-row" style="margin-top:14px;">
+          <button type="button" class="pill active" id="modeRfid" onclick="setMode('rfid')">RFID Reader (USB)</button>
+          <button type="button" class="pill" id="modeNfc" onclick="setMode('nfc')">NFC HP (Web NFC)</button>
+        </div>
+
+        <div id="rfidControls">
+          <label for="rfidInput">UID Kartu / Scan</label>
+          <input type="text" id="rfidInput" placeholder="Menunggu scan kartu..." autocomplete="off" autofocus>
+        </div>
+
+        <div id="nfcControls" style="display:none; margin-bottom:12px;">
+          <button type="button" class="btn-primary" id="btnStartNfc" onclick="startWebNfc()">
+            Aktifkan Pembacaan NFC
+          </button>
+          <p class="note">Gunakan Chrome Android via HTTPS. Jika offline, scan masuk ke antrean lokal.</p>
+        </div>
+
+        <div id="absensiStatus" class="status-box" role="status"></div>
+
+        <h2>5 Scan Terakhir</h2>
+        <ul id="recentList" class="recent-list"></ul>
+      </section>
+
+      <!-- PANEL ADMIN & DASHBOARD -->
+      <section id="panelAdmin" class="panel" aria-labelledby="tabAdmin">
+        <div id="adminLoginBox">
+          <h1>Login Admin / Guru Piket</h1>
+          <p class="subtitle">Masuk untuk membuka laporan terpisah, pengaturan jam, dan submit manual</p>
+
+          <form id="adminLoginForm" onsubmit="handleAdminLogin(event)">
+            <label for="adminUser">Username</label>
+            <input type="text" id="adminUser" required autocomplete="username" placeholder="Contoh: admin atau piket">
+
+            <label for="adminPass">Password</label>
+            <input type="password" id="adminPass" required autocomplete="current-password" placeholder="Masukkan password">
+
+            <button type="submit" class="btn-primary" id="btnLogin">Masuk ke Dashboard</button>
+          </form>
+          <div id="adminLoginStatus" class="status-box" role="status"></div>
+        </div>
+
+        <div id="adminDashboard" style="display:none;">
+          <div class="admin-header">
+            <div>
+              <h1 style="text-align:left; font-size:20px;">Dashboard Admin</h1>
+              <div id="adminIdentity" style="font-size:13px; color:var(--muted);"></div>
+            </div>
+            <button type="button" class="btn-secondary" onclick="logoutAdmin()">Keluar</button>
+          </div>
+
+          <div class="toolbar" style="margin-top:14px;">
+            <input type="date" id="filterTanggal" style="width:auto; margin:0;" onchange="refreshDashboard()">
+            <button type="button" class="btn-secondary" onclick="refreshDashboard()">Refresh Rekap</button>
+            <button type="button" class="btn-secondary" onclick="pullMasterToLocal()">Cache Master Siswa</button>
+            <button type="button" class="btn-secondary" onclick="runManualSync()">
+              Sync Antrean (<span id="queueBadge">0</span>)
+            </button>
+          </div>
+
+          <!-- PEMISAHAN LAPORAN SISWA & GURU -->
+          <div class="mode-row" style="justify-content:flex-start; margin-top:12px;">
+            <button type="button" class="pill active" id="repTabSiswa" onclick="switchReport('siswa')">Laporan Siswa</button>
+            <button type="button" class="pill" id="repTabGuru" onclick="switchReport('guru')">Laporan Guru</button>
+          </div>
+
+          <div id="reportSiswa">
+            <div class="kpi-grid">
+              <div class="kpi"><span>Total Siswa</span><strong id="sTotal">0</strong></div>
+              <div class="kpi ok"><span>Hadir</span><strong id="sHadir">0</strong></div>
+              <div class="kpi warn"><span>Terlambat</span><strong id="sTelat">0</strong></div>
+              <div class="kpi err"><span>Belum Hadir</span><strong id="sAlpha">0</strong></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Jam</th><th>Nama Siswa</th><th>Kelas</th><th>Tipe</th><th>Keterangan</th><th>Sumber</th></tr>
+                </thead>
+                <tbody id="tbodySiswa"><tr><td colspan="6">Belum ada data.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="reportGuru" style="display:none;">
+            <div class="kpi-grid">
+              <div class="kpi"><span>Total Guru</span><strong id="gTotal">0</strong></div>
+              <div class="kpi ok"><span>Hadir</span><strong id="gHadir">0</strong></div>
+              <div class="kpi warn"><span>Terlambat</span><strong id="gTelat">0</strong></div>
+              <div class="kpi err"><span>Belum Hadir</span><strong id="gAlpha">0</strong></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Jam</th><th>Nama Guru</th><th>Jabatan</th><th>Tipe</th><th>Keterangan</th><th>Sumber</th></tr>
+                </thead>
+                <tbody id="tbodyGuru"><tr><td colspan="6">Belum ada data.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- PENGATURAN JAM MASUK & JEDA TERLAMBAT -->
+          <h3>Pengaturan Jam Masuk &amp; Jeda Terlambat</h3>
+          <form id="configForm" onsubmit="savePengaturan(event)" class="grid-2">
+            <div>
+              <label for="cfgJamSiswa">Jam Masuk Siswa</label>
+              <input type="time" id="cfgJamSiswa" required>
+            </div>
+            <div>
+              <label for="cfgTelatSiswa">Jeda Terlambat Siswa (menit)</label>
+              <input type="number" id="cfgTelatSiswa" min="0" required>
+            </div>
+            <div>
+              <label for="cfgJamGuru">Jam Masuk Guru</label>
+              <input type="time" id="cfgJamGuru" required>
+            </div>
+            <div>
+              <label for="cfgTelatGuru">Jeda Terlambat Guru (menit)</label>
+              <input type="number" id="cfgTelatGuru" min="0" required>
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <button type="submit" class="btn-primary" id="btnSaveConfig">Simpan Pengaturan Jam</button>
+            </div>
+          </form>
+          <div id="configStatus" class="status-box" role="status"></div>
+
+          <!-- SUBMIT ABSENSI MANUAL KE GOOGLE SHEETS -->
+          <h3>Submit Data Absensi Manual ke Google Sheets</h3>
+          <form id="manualForm" onsubmit="submitManual(event)">
+            <div class="grid-2">
+              <div>
+                <label for="mTanggal">Tanggal</label>
+                <input type="date" id="mTanggal" required>
+              </div>
+              <div>
+                <label for="mJam">Jam</label>
+                <input type="time" id="mJam" step="1" required>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label for="mUid">UID Kartu / NISN</label>
+                <input type="text" id="mUid" placeholder="Contoh: 2589122820 atau MANUAL">
+              </div>
+              <div>
+                <label for="mRole">Role</label>
+                <select id="mRole">
+                  <option value="Siswa">Siswa</option>
+                  <option value="Guru">Guru</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label for="mNama">Nama Lengkap</label>
+                <input type="text" id="mNama" required placeholder="Nama siswa atau guru">
+              </div>
+              <div>
+                <label for="mKelas">Kelas / Jabatan</label>
+                <input type="text" id="mKelas" required placeholder="Contoh: X-IPA-1">
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label for="mTipe">Tipe Absen</label>
+                <select id="mTipe">
+                  <option value="Masuk">Masuk</option>
+                  <option value="Pulang">Pulang</option>
+                </select>
+              </div>
+              <div>
+                <label for="mKet">Keterangan</label>
+                <select id="mKet">
+                  <option value="Izin">Izin</option>
+                  <option value="Sakit">Sakit</option>
+                  <option value="Dispen">Dispen</option>
+                  <option value="Tepat Waktu">Tepat Waktu</option>
+                  <option value="Terlambat">Terlambat</option>
+                  <option value="Pulang Awal">Pulang Awal</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="btnSubmitManual">Simpan ke Log_Absensi</button>
+          </form>
+          <div id="manualStatus" class="status-box" role="status"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const PWA_CONFIG = {
+      apiUrl: 'https://script.google.com/macros/s/AKfycbyFi0pKqhBiBZws2njzdoX2c9qRBvm1zYzbjPEQ_i6ZeRYiquvYgTsan-6f50IljK2Z/exec',
+      apiToken: '22PGRI',
+      deviceId: localStorage.getItem('device_id') || 'HP_GERBANG_1'
+    };
+
+    const recentScans = [];
+    const lastTapMap = new Map();
+    let currentTab = 'absensi';
+    let scanMode = 'rfid';
+    let isWindowLocked = false;
+    let adminCreds = null;
+    let hideTimer = null;
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatLocalDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatLocalTime(d) {
+      return d.toTimeString().slice(0, 8);
+    }
+
+    function updateNetBadge() {
+      const badge = document.getElementById('netBadge');
+      const online = navigator.onLine;
+      badge.textContent = online ? 'Online' : 'Offline';
+      badge.className = 'net-badge ' + (online ? 'online' : 'offline');
+    }
+
+    window.addEventListener('online', () => {
+      updateNetBadge();
+      runManualSync();
+    });
+    window.addEventListener('offline', updateNetBadge);
+    updateNetBadge();
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleTimeString('id-ID');
+      document.getElementById('date').textContent = now.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    function showStatus(elId, type, html, autoHideMs) {
+      const box = document.getElementById(elId);
+      box.className = 'status-box show ' + type;
+      box.innerHTML = html;
+      if (elId === 'absensiStatus' && hideTimer) clearTimeout(hideTimer);
+      if (autoHideMs) {
+        const timer = setTimeout(() => {
+          box.className = 'status-box';
+          box.innerHTML = '';
+        }, autoHideMs);
+        if (elId === 'absensiStatus') hideTimer = timer;
+      }
+    }
+
+    function applyWindowLock(status) {
+      isWindowLocked = Boolean(status && status.any_allowed === false);
+      const rfidInput = document.getElementById('rfidInput');
+      const nfcBtn = document.getElementById('btnStartNfc');
+      if (rfidInput) rfidInput.disabled = isWindowLocked;
+      if (nfcBtn) nfcBtn.disabled = isWindowLocked;
+
+      if (isWindowLocked) {
+        showStatus('windowStatus', 'error', '<strong>Terkunci:</strong> ' + escapeHtml(status.message || 'Di luar jam pengaturan.'));
+      } else {
+        showStatus('windowStatus', 'info', escapeHtml((status && status.message) || 'Terminal absensi aktif.'));
+      }
+    }
+
+    function refreshWindowStatus() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(applyWindowLock)
+        .getAttendanceWindowStatus();
+    }
+    refreshWindowStatus();
+    setInterval(refreshWindowStatus, 60000);
+
+    function switchTab(tab) {
+      currentTab = tab;
+      const isAbs = tab === 'absensi';
+      document.getElementById('tabAbsensi').classList.toggle('active', isAbs);
+      document.getElementById('tabAdmin').classList.toggle('active', !isAbs);
+      document.getElementById('tabAbsensi').setAttribute('aria-selected', String(isAbs));
+      document.getElementById('tabAdmin').setAttribute('aria-selected', String(!isAbs));
+      document.getElementById('panelAbsensi').classList.toggle('active', isAbs);
+      document.getElementById('panelAdmin').classList.toggle('active', !isAbs);
+
+      if (isAbs && scanMode === 'rfid' && !isWindowLocked) {
+        setTimeout(() => document.getElementById('rfidInput').focus(), 50);
+      } else if (!isAbs && adminCreds) {
+        refreshDashboard();
+        updateQueueBadge();
+      }
+    }
+
+    function setMode(mode) {
+      scanMode = mode;
+      const isRfid = mode === 'rfid';
+      document.getElementById('modeRfid').classList.toggle('active', isRfid);
+      document.getElementById('modeNfc').classList.toggle('active', !isRfid);
+      document.getElementById('rfidControls').style.display = isRfid ? 'block' : 'none';
+      document.getElementById('nfcControls').style.display = isRfid ? 'none' : 'block';
+      if (isRfid && !isWindowLocked) document.getElementById('rfidInput').focus();
+    }
+
+    function renderRecent() {
+      const list = document.getElementById('recentList');
+      if (!recentScans.length) {
+        list.innerHTML = '<li class="recent-item"><span>Belum ada scan sesi ini</span><span>-</span></li>';
+        return;
+      }
+      list.innerHTML = recentScans.map(r => (
+        '<li class="recent-item">' +
+          '<span><strong>' + escapeHtml(r.nama) + '</strong> · ' + escapeHtml(r.tipe) + ' (' + escapeHtml(r.ket) + ')</span>' +
+          '<span>' + escapeHtml(r.jam) + '</span>' +
+        '</li>'
+      )).join('');
+    }
+    renderRecent();
+
+    function pushRecentScan(item) {
+      recentScans.unshift(item);
+      if (recentScans.length > 5) recentScans.pop();
+      renderRecent();
+    }
+
+    async function submitUid(uid, modeSumber) {
+      const cleanUid = String(uid || '').trim();
+      if (!cleanUid) return;
+
+      if (isWindowLocked) {
+        showStatus('absensiStatus', 'error', '<strong>DITOLAK:</strong> Aplikasi sedang terkunci di luar jam pengaturan.', 4000);
+        return;
+      }
+
+      const nowMs = Date.now();
+      if (nowMs - (lastTapMap.get(cleanUid) || 0) < 4000) return;
+      lastTapMap.set(cleanUid, nowMs);
+
+      const source = modeSumber || (scanMode === 'nfc' ? 'NFC_HP' : 'RFID_USB');
+      showStatus('absensiStatus', 'info', 'Memproses UID <strong>' + escapeHtml(cleanUid) + '</strong>...');
+
+      const hasGas = typeof google !== 'undefined' && google.script && google.script.run;
+
+      if (!navigator.onLine && typeof getStudent === 'function' && typeof enqueueAttendance === 'function') {
+        const d = new Date();
+        const tgl = formatLocalDate(d);
+        const jam = formatLocalTime(d);
+        const student = await getStudent(cleanUid);
+
+        const sudahMasuk = recentScans.some(r => r.uid === cleanUid && r.tanggal === tgl && r.tipe === 'Masuk');
+        const sudahPulang = recentScans.some(r => r.uid === cleanUid && r.tanggal === tgl && r.tipe === 'Pulang');
+
+        if (sudahMasuk && sudahPulang) {
+          showStatus('absensiStatus', 'error', '<strong>DITOLAK:</strong> Sudah absen Masuk dan Pulang hari ini.', 4500);
+          return;
+        }
+
+        const tipe = !sudahMasuk ? 'Masuk' : 'Pulang';
+        const localId = `OFF_${tipe.toUpperCase()}_${tgl}_${cleanUid}`;
+
+        await enqueueAttendance({
+          local_id: localId,
+          timestamp: d.toISOString(),
+          tanggal: tgl,
+          jam: jam,
+          uid: cleanUid,
+          nama: student ? student.nama : 'Belum Terdaftar (Offline)',
+          role: student ? student.role : 'Siswa',
+          kelas: student ? student.kelas : '-',
+          tipe: tipe,
+          keterangan: 'Antrean Offline',
+          device_id: PWA_CONFIG.deviceId,
+          mode_sumber: source
+        });
+
+        updateQueueBadge();
+        showStatus('absensiStatus', 'warning', 'Offline: <strong>' + escapeHtml(student ? student.nama : cleanUid) + '</strong> (' + tipe + ') masuk antrean.', 3500);
+        pushRecentScan({ uid: cleanUid, tanggal: tgl, nama: student ? student.nama : cleanUid, tipe, ket: 'Antrean Offline', jam });
+        return;
+      }
+
+      if (!hasGas) {
+        showStatus('absensiStatus', 'warning', 'Mode pratinjau lokal: jalankan di Web App GAS.', 4000);
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res || res.status === 'error') {
+            showStatus('absensiStatus', 'error', '<strong>DITOLAK:</strong> ' + escapeHtml((res && res.message) || 'Scan ditolak.'), 4500);
+            return;
+          }
+          const type = res.status === 'warning' ? 'warning' : 'success';
+          const html = res.nama
+            ? '<strong>' + escapeHtml(res.nama) + '</strong> (' + escapeHtml(res.role || '') + ' - ' + escapeHtml(res.kelas || '') + ')<br>' +
+              'Status: <strong>' + escapeHtml(res.tipe || '') + '</strong> | Jam: ' + escapeHtml(res.jam || '') + '<br>' +
+              'Keterangan: ' + escapeHtml(res.keterangan || res.message || '')
+            : escapeHtml(res.message || 'Tercatat');
+
+          showStatus('absensiStatus', type, html, 4500);
+          if (res.nama) {
+            pushRecentScan({
+              uid: cleanUid,
+              tanggal: formatLocalDate(new Date()),
+              nama: res.nama,
+              tipe: res.tipe || '-',
+              ket: res.keterangan || res.message || '-',
+              jam: res.jam || formatLocalTime(new Date())
+            });
+          }
+        })
+        .withFailureHandler(err => {
+          showStatus('absensiStatus', 'error', 'Kesalahan koneksi: ' + escapeHtml(err && err.message ? err.message : err), 5000);
+        })
+        .processRFID(cleanUid, PWA_CONFIG.deviceId, source);
+    }
+
+    const rfidInput = document.getElementById('rfidInput');
+    rfidInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const uid = rfidInput.value;
+        rfidInput.value = '';
+        submitUid(uid, 'RFID_USB');
+      }
+    });
+
+    document.addEventListener('click', e => {
+      if (currentTab === 'absensi' && scanMode === 'rfid' && !isWindowLocked && e.target.tagName !== 'BUTTON') {
+        rfidInput.focus();
+      }
+    });
+
+    async function startWebNfc() {
+      if (isWindowLocked) return;
+      if (!('NDEFReader' in window)) {
+        showStatus('absensiStatus', 'error', 'Browser tidak mendukung Web NFC. Gunakan Chrome Android via HTTPS.', 5000);
+        return;
+      }
+      try {
+        const ndef = new NDEFReader();
+        await ndef.scan();
+        showStatus('absensiStatus', 'info', 'NFC aktif. Tempelkan kartu ke bagian belakang HP.');
+        ndef.addEventListener('reading', ({ serialNumber }) => {
+          if (!serialNumber) return;
+          const uid = serialNumber.replace(/:/g, '').toUpperCase();
+          if (navigator.vibrate) navigator.vibrate(100);
+          submitUid(uid, 'NFC_HP');
+        });
+      } catch (err) {
+        showStatus('absensiStatus', 'error', 'Gagal mengaktifkan NFC: ' + escapeHtml(err.message), 5000);
+      }
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('adminUser').value.trim();
+      const password = document.getElementById('adminPass').value;
+      const btn = document.getElementById('btnLogin');
+      btn.disabled = true;
+      showStatus('adminLoginStatus', 'info', 'Memverifikasi akun...');
+
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        btn.disabled = false;
+        showStatus('adminLoginStatus', 'warning', 'Mode pratinjau lokal: butuh backend GAS.');
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          if (res && res.ok) {
+            adminCreds = { username: res.username || username, password, role: res.role || 'Admin', nama: res.nama || username };
+            document.getElementById('adminLoginBox').style.display = 'none';
+            document.getElementById('adminDashboard').style.display = 'block';
+            document.getElementById('adminIdentity').textContent = `${adminCreds.nama} (${adminCreds.role})`;
+
+            const now = new Date();
+            document.getElementById('filterTanggal').value = formatLocalDate(now);
+            document.getElementById('mTanggal').value = formatLocalDate(now);
+            document.getElementById('mJam').value = formatLocalTime(now);
+
+            loadPengaturan();
+            refreshDashboard();
+            updateQueueBadge();
+          } else {
+            showStatus('adminLoginStatus', 'error', escapeHtml((res && res.message) || 'Login gagal.'));
+          }
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          showStatus('adminLoginStatus', 'error', 'Gagal login: ' + escapeHtml(err && err.message ? err.message : err));
+        })
+        .verifyAdminLogin(username, password);
+    }
+
+    function logoutAdmin() {
+      adminCreds = null;
+      document.getElementById('adminLoginForm').reset();
+      document.getElementById('adminDashboard').style.display = 'none';
+      document.getElementById('adminLoginBox').style.display = 'block';
+    }
+
+    function switchReport(who) {
+      const isSiswa = who === 'siswa';
+      document.getElementById('repTabSiswa').classList.toggle('active', isSiswa);
+      document.getElementById('repTabGuru').classList.toggle('active', !isSiswa);
+      document.getElementById('reportSiswa').style.display = isSiswa ? 'block' : 'none';
+      document.getElementById('reportGuru').style.display = isSiswa ? 'none' : 'block';
+    }
+
+    function renderReportTable(tbodyId, rows) {
+      const tbody = document.getElementById(tbodyId);
+      if (!rows || !rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6">Belum ada data pada tanggal ini.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => (
+        '<tr>' +
+          '<td>' + escapeHtml(r.jam) + '</td>' +
+          '<td>' + escapeHtml(r.nama) + '</td>' +
+          '<td>' + escapeHtml(r.kelas) + '</td>' +
+          '<td>' + escapeHtml(r.tipe) + '</td>' +
+          '<td>' + escapeHtml(r.keterangan) + '</td>' +
+          '<td>' + escapeHtml(r.sumber) + '</td>' +
+        '</tr>'
+      )).join('');
+    }
+
+    function refreshDashboard() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      const tgl = document.getElementById('filterTanggal').value || formatLocalDate(new Date());
+      google.script.run
+        .withSuccessHandler(d => {
+          if (!d) return;
+          document.getElementById('sTotal').textContent = d.siswa.total;
+          document.getElementById('sHadir').textContent = d.siswa.hadir;
+          document.getElementById('sTelat').textContent = d.siswa.terlambat;
+          document.getElementById('sAlpha').textContent = d.siswa.belum_hadir;
+          renderReportTable('tbodySiswa', d.siswa.logs);
+
+          document.getElementById('gTotal').textContent = d.guru.total;
+          document.getElementById('gHadir').textContent = d.guru.hadir;
+          document.getElementById('gTelat').textContent = d.guru.terlambat;
+          document.getElementById('gAlpha').textContent = d.guru.belum_hadir;
+          renderReportTable('tbodyGuru', d.guru.logs);
+        })
+        .getDashboardSummary(tgl);
+    }
+
+    function loadPengaturan() {
+      if (!adminCreds) return;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res || !res.ok) return;
+          document.getElementById('cfgJamSiswa').value = res.jam_masuk_siswa;
+          document.getElementById('cfgTelatSiswa').value = res.toleransi_telat_siswa;
+          document.getElementById('cfgJamGuru').value = res.jam_masuk_guru;
+          document.getElementById('cfgTelatGuru').value = res.toleransi_telat_guru;
+        })
+        .getPengaturan(adminCreds.username, adminCreds.password);
+    }
+
+    function savePengaturan(e) {
+      e.preventDefault();
+      if (!adminCreds) return;
+      const btn = document.getElementById('btnSaveConfig');
+      btn.disabled = true;
+
+      const payload = {
+        username: adminCreds.username,
+        password: adminCreds.password,
+        jam_masuk_siswa: document.getElementById('cfgJamSiswa').value,
+        toleransi_telat_siswa: Number(document.getElementById('cfgTelatSiswa').value || 0),
+        jam_masuk_guru: document.getElementById('cfgJamGuru').value,
+        toleransi_telat_guru: Number(document.getElementById('cfgTelatGuru').value || 0)
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          showStatus('configStatus', res && res.ok ? 'success' : 'error', escapeHtml((res && res.message) || 'Gagal menyimpan.'), 4000);
+          refreshWindowStatus();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          showStatus('configStatus', 'error', 'Kesalahan: ' + escapeHtml(err && err.message ? err.message : err), 4500);
+        })
+        .updatePengaturan(payload);
+    }
+
+    function submitManual(e) {
+      e.preventDefault();
+      if (!adminCreds) return;
+      const btn = document.getElementById('btnSubmitManual');
+      btn.disabled = true;
+
+      const payload = {
+        username: adminCreds.username,
+        password: adminCreds.password,
+        tanggal: document.getElementById('mTanggal').value,
+        jam: document.getElementById('mJam').value,
+        uid: document.getElementById('mUid').value.trim() || 'MANUAL',
+        role: document.getElementById('mRole').value,
+        nama: document.getElementById('mNama').value.trim(),
+        kelas: document.getElementById('mKelas').value.trim(),
+        tipe: document.getElementById('mTipe').value,
+        keterangan: document.getElementById('mKet').value
+      };
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          if (res && res.ok) {
+            showStatus('manualStatus', 'success', escapeHtml(res.message || 'Tersimpan ke Log_Absensi.'), 4000);
+            document.getElementById('mUid').value = '';
+            document.getElementById('mNama').value = '';
+            document.getElementById('mKelas').value = '';
+            document.getElementById('mJam').value = formatLocalTime(new Date());
+            refreshDashboard();
+          } else {
+            showStatus('manualStatus', 'error', escapeHtml((res && res.message) || 'Gagal menyimpan.'), 4500);
+          }
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          showStatus('manualStatus', 'error', 'Kesalahan: ' + escapeHtml(err && err.message ? err.message : err), 5000);
+        })
+        .submitManualAttendance(payload);
+    }
+
+    function pullMasterToLocal() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      if (typeof cacheStudents !== 'function') {
+        showStatus('manualStatus', 'warning', 'Modul <code>db.js</code> belum dimuat pada halaman ini.', 3500);
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(async list => {
+          await cacheStudents(Array.isArray(list) ? list : []);
+          showStatus('manualStatus', 'success', `Cache lokal diperbarui (${(list || []).length} data).`, 3500);
+        })
+        .getMasterUsers();
+    }
+
+    async function updateQueueBadge() {
+      if (typeof pendingCount === 'function') {
+        document.getElementById('queueBadge').textContent = await pendingCount();
+      }
+    }
+
+    function runManualSync() {
+      if (typeof syncPendingBatch !== 'function' || !PWA_CONFIG.apiUrl) {
+        updateQueueBadge();
+        return;
+      }
+      syncPendingBatch(PWA_CONFIG.apiUrl, PWA_CONFIG.apiToken, PWA_CONFIG.deviceId, res => {
+        updateQueueBadge();
+        refreshDashboard();
+        showStatus('manualStatus', 'info', `Sync selesai: ${res.inserted} masuk, ${res.skipped} dilewati.`, 4000);
+      });
+    }
+  </script>
+</body>
+</html>
